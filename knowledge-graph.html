@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中华民族共同体概论知识图谱 (1949-2012)</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 
+                         'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            color: #333;
+        }
+
+        #container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px 40px;
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #718096;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .legend {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #4a5568;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        #graph {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        .node {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .node:hover {
+            filter: brightness(1.2);
+        }
+
+        .node circle {
+            stroke: #fff;
+            stroke-width: 2.5px;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
+        }
+
+        .node.highlighted circle {
+            stroke: #ffd700;
+            stroke-width: 4px;
+            filter: drop-shadow(0 6px 12px rgba(255, 215, 0, 0.5));
+        }
+
+        .node text {
+            font-size: 11px;
+            font-weight: 500;
+            fill: #2d3748;
+            text-shadow: 0 1px 3px rgba(255, 255, 255, 0.9),
+                         0 0 8px rgba(255, 255, 255, 0.8);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .link {
+            stroke: rgba(255, 255, 255, 0.4);
+            stroke-width: 2px;
+            fill: none;
+            transition: all 0.3s ease;
+        }
+
+        .link.highlighted {
+            stroke: #ffd700;
+            stroke-width: 3px;
+            filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.6));
+        }
+
+        .link-label {
+            font-size: 9px;
+            fill: #fff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            user-select: none;
+            opacity: 0.8;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 12px;
+            padding: 16px 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            max-width: 300px;
+            z-index: 1000;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .tooltip.show {
+            opacity: 1;
+        }
+
+        .tooltip-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 8px;
+        }
+
+        .tooltip-type {
+            font-size: 11px;
+            color: #718096;
+            background: #edf2f7;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .tooltip-connections {
+            font-size: 11px;
+            color: #4a5568;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.95);
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: #4a5568;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .stats {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 16px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            font-size: 12px;
+            color: #4a5568;
+            z-index: 10;
+        }
+
+        .stats-item {
+            margin: 4px 0;
+        }
+
+        .stats-number {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .node {
+            animation: fadeIn 0.5s ease-out;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <header>
+            <h1>中华民族共同体概论知识图谱</h1>
+            <div class="subtitle">
+                <span>📅 时间范围: 1949-2012</span>
+                <span>🔍 交互式可视化</span>
+            </div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e53e3e;"></div>
+                    <span>核心主题</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #dd6b20;"></div>
+                    <span>核心概念/板块</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #d69e2e;"></div>
+                    <span>维度/方向</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #38a169;"></div>
+                    <span>制度/政策</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #3182ce;"></div>
+                    <span>事件/案例</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #805ad5;"></div>
+                    <span>其他概念</span>
+                </div>
+            </div>
+        </header>
+        
+        <div id="graph"></div>
+        
+        <div class="controls">
+            <button class="control-btn" onclick="resetZoom()">🔄 重置视图</button>
+            <button class="control-btn" onclick="toggleLabels()">🏷️ 切换标签</button>
+        </div>
+        
+        <div class="stats">
+            <div class="stats-item">节点总数: <span class="stats-number" id="node-count">0</span></div>
+            <div class="stats-item">关系总数: <span class="stats-number" id="link-count">0</span></div>
+        </div>
+        
+        <div class="tooltip" id="tooltip">
+            <div class="tooltip-type" id="tooltip-type"></div>
+            <div class="tooltip-title" id="tooltip-title"></div>
+            <div class="tooltip-connections" id="tooltip-connections"></div>
+        </div>
+    </div>
+
+    <script>
+        // 数据定义
+        const graphData = {
+            nodes: [
+                {id: "主题", label: "中华民族共同体概论（1949-2012）", type: "核心主题"},
+                {id: "新纪元", label: "新纪元", type: "核心概念"},
+                {id: "社会主义共和国新形态", label: "社会主义共和国新形态", type: "本质定义"},
+                {id: "西方民族国家", label: "西方一族一国的民族国家", type: "对比概念"},
+                {id: "传统王朝国家", label: "传统中国的王朝国家", type: "对比概念"},
+                {id: "党的领导", label: "中国共产党的领导", type: "核心支撑"},
+                {id: "重塑现代中国", label: "重塑现代中国", type: "核心板块"},
+                {id: "国家统一", label: "国家统一与领土完整", type: "维度"},
+                {id: "新疆解放", label: "新疆和平解放（1949）", type: "关键事件"},
+                {id: "海南解放", label: "海南解放（1950）", type: "关键事件"},
+                {id: "西藏解放", label: "西藏和平解放（1951）", type: "关键事件"},
+                {id: "人民民主", label: "人民民主底色", type: "合法性基础"},
+                {id: "政协会议", label: "第一届政治协商会议", type: "历史事件"},
+                {id: "社会变革", label: "民主改革和社会主义改造", type: "社会变革"},
+                {id: "党的集中领导", label: "党的集中统一领导", type: "维度"},
+                {id: "动员群众", label: "动员群众", type: "方式"},
+                {id: "提升凝聚力", label: "提升中华民族凝聚力", type: "目标"},
+                {id: "制度建立", label: "制度建立", type: "维度"},
+                {id: "人大制度", label: "人民代表大会制度", type: "政治制度"},
+                {id: "多党合作制度", label: "中国共产党领导的多党合作和政治协商制度", type: "政治制度"},
+                {id: "民族区域自治", label: "民族区域自治制度", type: "政治制度"},
+                {id: "法治体系", label: "社会主义法治体系", type: "保障体系"},
+                {id: "苏联联邦制", label: "苏联联邦制", type: "对比制度"},
+                {id: "单一制", label: "单一制国家形式", type: "国家结构"},
+                {id: "自治人大", label: "自治地方人民代表大会", type: "自治机关"},
+                {id: "自治政府", label: "自治地方人民政府", type: "自治机关"},
+                {id: "内蒙古", label: "内蒙古自治区（1947）", type: "自治地方"},
+                {id: "新疆", label: "新疆维吾尔自治区（1955）", type: "自治地方"},
+                {id: "广西", label: "广西壮族自治区（1958）", type: "自治地方"},
+                {id: "宁夏", label: "宁夏回族自治区（1958）", type: "自治地方"},
+                {id: "西藏", label: "西藏自治区（1965）", type: "自治地方"},
+                {id: "建设大家庭", label: "建设中华民族大家庭", type: "核心板块"},
+                {id: "民族平等", label: "民族平等", type: "方向"},
+                {id: "修改歧视称呼", label: "修改民族歧视称呼", type: "举措"},
+                {id: "1951指示", label: "1951年相关指示", type: "政策依据"},
+                {id: "1956通知", label: "1956年相关通知", type: "政策依据"},
+                {id: "民族团结", label: "民族团结", type: "方向"},
+                {id: "团结号召", label: "各民族团结起来号召", type: "指引"},
+                {id: "瑶山公约", label: "《大瑶山民族团结公约》", type: "实践案例"},
+                {id: "民族互助", label: "民族互助", type: "方向"},
+                {id: "三千孤儿", label: "三千孤儿入内蒙", type: "案例"},
+                {id: "建包钢", label: "齐心协力建包钢", type: "案例"},
+                {id: "民族和谐", label: "民族和谐", type: "方向"},
+                {id: "共同纲领", label: "1949年《共同纲领》", type: "政策文件"},
+                {id: "2005会议", label: "2005年中央民族工作会议", type: "会议"},
+                {id: "民族关系特征", label: "平等、团结、互助、和谐", type: "核心规范"}
+            ],
+            links: [
+                {source: "主题", target: "新纪元", label: "包含核心概念"},
+                {source: "新纪元", target: "社会主义共和国新形态", label: "本质是"},
+                {source: "新纪元", target: "西方民族国家", label: "非"},
+                {source: "新纪元", target: "传统王朝国家", label: "非"},
+                {source: "新纪元", target: "党的领导", label: "核心支撑"},
+                {source: "主题", target: "重塑现代中国", label: "包含核心板块"},
+                {source: "重塑现代中国", target: "国家统一", label: "包含维度"},
+                {source: "国家统一", target: "新疆解放", label: "关键事件支撑"},
+                {source: "国家统一", target: "海南解放", label: "关键事件支撑"},
+                {source: "国家统一", target: "西藏解放", label: "关键事件支撑"},
+                {source: "国家统一", target: "人民民主", label: "具备合法性基础"},
+                {source: "人民民主", target: "政协会议", label: "实践体现"},
+                {source: "国家统一", target: "社会变革", label: "依托社会变革"},
+                {source: "重塑现代中国", target: "党的集中领导", label: "包含维度"},
+                {source: "党的集中领导", target: "动员群众", label: "通过方式实现"},
+                {source: "动员群众", target: "提升凝聚力", label: "达成目标"},
+                {source: "重塑现代中国", target: "制度建立", label: "包含维度"},
+                {source: "制度建立", target: "人大制度", label: "包含制度"},
+                {source: "制度建立", target: "多党合作制度", label: "包含制度"},
+                {source: "制度建立", target: "民族区域自治", label: "包含制度"},
+                {source: "制度建立", target: "法治体系", label: "包含保障体系"},
+                {source: "民族区域自治", target: "苏联联邦制", label: "区别于"},
+                {source: "民族区域自治", target: "单一制", label: "依托国家结构"},
+                {source: "民族区域自治", target: "自治人大", label: "包含自治机关"},
+                {source: "民族区域自治", target: "自治政府", label: "包含自治机关"},
+                {source: "民族区域自治", target: "内蒙古", label: "实践案例"},
+                {source: "民族区域自治", target: "新疆", label: "实践案例"},
+                {source: "民族区域自治", target: "广西", label: "实践案例"},
+                {source: "民族区域自治", target: "宁夏", label: "实践案例"},
+                {source: "民族区域自治", target: "西藏", label: "实践案例"},
+                {source: "主题", target: "建设大家庭", label: "包含核心板块"},
+                {source: "建设大家庭", target: "民族平等", label: "包含方向"},
+                {source: "民族平等", target: "修改歧视称呼", label: "核心举措"},
+                {source: "修改歧视称呼", target: "1951指示", label: "政策支撑"},
+                {source: "修改歧视称呼", target: "1956通知", label: "政策支撑"},
+                {source: "建设大家庭", target: "民族团结", label: "包含方向"},
+                {source: "民族团结", target: "团结号召", label: "核心指引"},
+                {source: "民族团结", target: "瑶山公约", label: "实践案例"},
+                {source: "建设大家庭", target: "民族互助", label: "包含方向"},
+                {source: "民族互助", target: "三千孤儿", label: "实践案例"},
+                {source: "民族互助", target: "建包钢", label: "实践案例"},
+                {source: "建设大家庭", target: "民族和谐", label: "包含方向"},
+                {source: "民族和谐", target: "共同纲领", label: "政策基础"},
+                {source: "民族和谐", target: "2005会议", label: "发展节点"},
+                {source: "民族平等", target: "民族关系特征", label: "属于特征"},
+                {source: "民族团结", target: "民族关系特征", label: "属于特征"},
+                {source: "民族互助", target: "民族关系特征", label: "属于特征"},
+                {source: "民族和谐", target: "民族关系特征", label: "属于特征"}
+            ]
+        };
+
+        // 颜色映射
+        const colorMap = {
+            "核心主题": "#e53e3e",
+            "核心概念": "#dd6b20",
+            "核心板块": "#dd6b20",
+            "维度": "#d69e2e",
+            "方向": "#d69e2e",
+            "政治制度": "#38a169",
+            "政策依据": "#38a169",
+            "政策文件": "#38a169",
+            "保障体系": "#38a169",
+            "关键事件": "#3182ce",
+            "历史事件": "#3182ce",
+            "实践案例": "#3182ce",
+            "案例": "#3182ce",
+            "自治地方": "#3182ce",
+            "会议": "#3182ce"
+        };
+
+        const getNodeColor = (type) => colorMap[type] || "#805ad5";
+
+        // 节点大小映射
+        const getNodeSize = (type) => {
+            if (type === "核心主题") return 20;
+            if (type === "核心概念" || type === "核心板块") return 16;
+            if (type === "维度" || type === "方向") return 14;
+            return 10;
+        };
+
+        // 设置SVG
+        const width = window.innerWidth;
+        const height = window.innerHeight - 200;
+
+        const svg = d3.select("#graph")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height);
+
+        const g = svg.append("g");
+
+        // 缩放功能
+        const zoom = d3.zoom()
+            .scaleExtent([0.1, 4])
+            .on("zoom", (event) => {
+                g.attr("transform", event.transform);
+            });
+
+        svg.call(zoom);
+
+        // 力导向图
+        const simulation = d3.forceSimulation(graphData.nodes)
+            .force("link", d3.forceLink(graphData.links)
+                .id(d => d.id)
+                .distance(d => {
+                    if (d.source.type === "核心主题") return 200;
+                    if (d.source.type === "核心概念" || d.source.type === "核心板块") return 150;
+                    return 100;
+                }))
+            .force("charge", d3.forceManyBody().strength(-300))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("collision", d3.forceCollide().radius(d => getNodeSize(d.type) + 30));
+
+        // 绘制连接线
+        const link = g.append("g")
+            .selectAll("path")
+            .data(graphData.links)
+            .join("path")
+            .attr("class", "link")
+            .attr("marker-end", "url(#arrowhead)");
+
+        // 箭头标记
+        svg.append("defs").append("marker")
+            .attr("id", "arrowhead")
+            .attr("viewBox", "0 -5 10 10")
+            .attr("refX", 20)
+            .attr("refY", 0)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M0,-5L10,0L0,5")
+            .attr("fill", "rgba(255, 255, 255, 0.4)");
+
+        // 连接线标签
+        const linkLabel = g.append("g")
+            .selectAll("text")
+            .data(graphData.links)
+            .join("text")
+            .attr("class", "link-label")
+            .text(d => d.label);
+
+        // 绘制节点
+        const node = g.append("g")
+            .selectAll("g")
+            .data(graphData.nodes)
+            .join("g")
+            .attr("class", "node")
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended));
+
+        node.append("circle")
+            .attr("r", d => getNodeSize(d.type))
+            .attr("fill", d => getNodeColor(d.type));
+
+        node.append("text")
+            .attr("dy", d => getNodeSize(d.type) + 15)
+            .attr("text-anchor", "middle")
+            .text(d => d.label.length > 12 ? d.label.substring(0, 12) + "..." : d.label);
+
+        // 工具提示
+        const tooltip = d3.select("#tooltip");
+
+        node.on("mouseenter", function(event, d) {
+            const connections = graphData.links.filter(l => 
+                l.source.id === d.id || l.target.id === d.id
+            ).length;
+
+            d3.select(this).classed("highlighted", true);
+            
+            // 高亮相关连接
+            link.classed("highlighted", l => 
+                l.source.id === d.id || l.target.id === d.id
+            );
+
+            tooltip.select("#tooltip-type").text(d.type);
+            tooltip.select("#tooltip-title").text(d.label);
+            tooltip.select("#tooltip-connections").text(`关联数量: ${connections}`);
+            
+            tooltip
+                .style("left", (event.pageX + 15) + "px")
+                .style("top", (event.pageY + 15) + "px")
+                .classed("show", true);
+        });
+
+        node.on("mouseleave", function() {
+            d3.select(this).classed("highlighted", false);
+            link.classed("highlighted", false);
+            tooltip.classed("show", false);
+        });
+
+        // 更新位置
+        simulation.on("tick", () => {
+            link.attr("d", d => {
+                const dx = d.target.x - d.source.x;
+                const dy = d.target.y - d.source.y;
+                const dr = Math.sqrt(dx * dx + dy * dy);
+                return `M${d.source.x},${d.source.y}A${dr},${dr} 0 0,1 ${d.target.x},${d.target.y}`;
+            });
+
+            linkLabel
+                .attr("x", d => (d.source.x + d.target.x) / 2)
+                .attr("y", d => (d.source.y + d.target.y) / 2);
+
+            node.attr("transform", d => `translate(${d.x},${d.y})`);
+        });
+
+        // 拖拽函数
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // 控制函数
+        let labelsVisible = true;
+
+        function resetZoom() {
+            svg.transition().duration(750).call(
+                zoom.transform,
+                d3.zoomIdentity
+            );
+        }
+
+        function toggleLabels() {
+            labelsVisible = !labelsVisible;
+            node.selectAll("text")
+                .transition()
+                .duration(300)
+                .style("opacity", labelsVisible ? 1 : 0);
+            linkLabel
+                .transition()
+                .duration(300)
+                .style("opacity", labelsVisible ? 0.8 : 0);
+        }
+
+        // 更新统计
+        document.getElementById("node-count").textContent = graphData.nodes.length;
+        document.getElementById("link-count").textContent = graphData.links.length;
+
+        // 响应式
+        window.addEventListener("resize", () => {
+            const newWidth = window.innerWidth;
+            const newHeight = window.innerHeight - 200;
+            svg.attr("width", newWidth).attr("height", newHeight);
+            simulation.force("center", d3.forceCenter(newWidth / 2, newHeight / 2));
+            simulation.alpha(0.3).restart();
+        });
+    </script>
+</body>
+</html>
